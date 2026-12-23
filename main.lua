@@ -5,6 +5,15 @@ local STEP_TIME = 0.12
 local SPRITE_SCALE = CELL / 1024
 local VW, VH = 800, 600
 
+local SPEEDS = {.25, .5, 1, 2, 4, 6, 8}
+local BASE_POINTS = 20
+local STAR_STEP = 500
+
+local SPEED_X, SPEED_Y, SPEED_W, SPEED_H = 280, 330, 240, 58
+
+local function changeSpeed(step)
+  speedIndex = (speedIndex - 1 + step) % #SPEEDS + 1
+end
 
 -- helper functions
 function resetGame()
@@ -86,13 +95,20 @@ function love.load()
   end
 
   best = 0
+  totalScore = 0
+
   if cupid then
     local ok2, saved = pcall(cupid.load, "best_semi", 0)
     if ok2 and type(saved) == "number" and saved > 0 then
       best = math.floor(saved)
     end
-  end
+    local ok3, savedTotal = pcall(cupid.load, "total_semi", 0)
+    if ok3 and type(savedTotal) == "number" and savedTotal > 0 then
+      totalScore = math.floor(savedTotal)
+    end
 
+  end
+  speedIndex = 3
   love.math.setRandomSeed(os.time())
 
   state = "start"
@@ -111,9 +127,9 @@ function love.update(dt)
   end
 
   timer = timer + dt
-
-  if timer >= STEP_TIME then
-    timer = timer - STEP_TIME
+  local stepTime = STEP_TIME / SPEEDS[speedIndex]
+  if timer >= stepTime then
+    timer = timer - stepTime
     direction = nextDirection
 
     local head = snake[1]
@@ -139,7 +155,12 @@ function love.update(dt)
     table.insert(snake, 1, {x = nx, y = ny})
 
     if eating then
-        score = score + 10
+        local points = math.floor(BASE_POINTS * SPEEDS[speedIndex])
+        score = score + points
+        totalScore = totalScore + points
+      if cupid then
+        pcall (cupid.save, "total_semi", totalScore)
+      end
         spawnBait()
     else
         table.remove(snake)
@@ -190,23 +211,45 @@ function drawStartScreen()
 
   love.graphics.setFont(fontTitle)
   love.graphics.setColor(1.0, 0.82, 0.30)
-  love.graphics.printf("Snake", 0, 140, VW, "center")
+  love.graphics.printf("Snake", 0, 108, VW, "center")
 
   love.graphics.setFont(fontBig)
   love.graphics.setColor(0.96, 0.92, 0.72)
-  love.graphics.printf("Eat bait to grow", 0, 220, VW, "center")
+  love.graphics.printf("Eat bait to grow", 0, 176, VW, "center")
 
   love.graphics.setFont(fontSmall)
   love.graphics.setColor(0.72, 0.86, 0.45)
-  love.graphics.printf("It is just like the snake game", 0, 260, VW, "center")
+  love.graphics.printf("Higher speeds give more reward", 0, 212, VW, "center")
 
   love.graphics.setFont(fontBig)
   love.graphics.setColor(1.0, 0.82, 0.30)
-  love.graphics.printf("Best score: " .. best, 0, 325, VW, "center")
+  love.graphics.printf("Best score: " .. best, 0, 250, VW, "center")
+
+  love.graphics.setFont(fontSmall)
+  love.graphics.setColor(0.72, 0.62, 0.42)
+  love.graphics.printf("STARS " .. math.floor(totalScore/STAR_STEP) .. "    TOTAL SCORE  " .. totalScore, 0, 286, VW, "center")
+  -- speed button
+  local speed = SPEEDS[speedIndex]
+  love.graphics.setColor(1.0, 0.82, 0.30)
+  love.graphics.rectangle("fill", SPEED_X - 2, SPEED_Y - 2, SPEED_W + 4, SPEED_H + 4)
+  love.graphics.setColor(0.22,0.15,0.08)
+  love.graphics.rectangle("fill", SPEED_X, SPEED_Y, SPEED_W, SPEED_H)
+
+  love.graphics.setFont(fontBig)
+  love.graphics.setColor(1.0, 0.82, 0.30)
+  love.graphics.printf("SPEED  " .. speed .. "X", SPEED_X, SPEED_Y + 4, SPEED_W, "center")
+
+  love.graphics.setFont(fontSmall)
+  love.graphics.setColor(0.96, 0.92, 0.72)
+  love.graphics.printf("+  " .. math.floor(BASE_POINTS*speed) .. "    POINTS PER BAIT", SPEED_X, SPEED_Y + 32, SPEED_W, "center")
+
+  love.graphics.setColor(0.72, 0.62, 0.42)
+  love.graphics.printf("Click or press left right to change speed", 0, 400, VW, "center")
 
   local blink = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(time * 4))
+  love.graphics.setFont(fontBig)
   love.graphics.setColor(0.72, 0.86, 0.45, blink)
-  love.graphics.printf("Press Enter to start", 0, 455, VW, "center")
+  love.graphics.printf("Press Enter to start", 0, 466, VW, "center")
 end
 
 function drawGame()
@@ -235,10 +278,15 @@ function drawGame()
 
   -- Score and best score display
   love.graphics.setFont(fontBig)
-  love.graphics.setColor(0.72, 0.86, 0.45)
+  love.graphics.setColor(0.96, 0.92, 0.72)
   love.graphics.printf("SCORE  " .. score, BX, 34, boardW, "left")
-  love.graphics.setColor(1.0, 0.82, 0.3)
+  love.graphics.setColor(1.0, 0.82, 0.30)
   love.graphics.printf("BEST  " .. best, BX, 34, boardW, "right")
+
+  -- Current speed
+  love.graphics.setFont(fontSmall)
+  love.graphics.setColor(0.72, 0.86, 0.45)
+  love.graphics.printf("SPEED  " .. SPEEDS[speedIndex] .. "X", BX, 66, boardW, "left")
 
   if state == "over" then
     love.graphics.setColor(0.05, 0.03, 0.02, 0.80)
@@ -249,18 +297,23 @@ function drawGame()
 
     love.graphics.setFont(fontBig)
     love.graphics.setColor(0.96, 0.92, 0.72)
-    love.graphics.printf("Score: " .. score, BX, BY + 190, boardW, "center")
+    love.graphics.printf("Score: " .. score, BX, BY + 185, boardW, "center")
     love.graphics.setColor(1.0, 0.82, 0.3)
-    love.graphics.printf("Best score: " .. best, BX, BY + 222, boardW, "center")
+    love.graphics.printf("Best score: " .. best, BX, BY + 217, boardW, "center")
+
+    love.graphics.setFont(fontSmall)
+    love.graphics.setColor(0.72,0.86,0.45)
+    love.graphics.printf("SPEED " .. SPEEDS[speedIndex] .. "X    STARS   " .. math.floor(totalScore / STAR_STEP) .. "   TOTAL    " .. totalScore, BX, BY + 251, boardW, "center")
+
 
     local blink = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(time * 4))
     love.graphics.setColor(0.72, 0.86, 0.45, blink)
-    love.graphics.printf("Press ENTER or SPACE to play again", BX, BY + 295, boardW, "center")
+    love.graphics.printf("Press ENTER or SPACE to play again", BX, BY + 290, boardW, "center")
 
     love.graphics.setFont(fontSmall)
     love.graphics.setColor(0.72, 0.62, 0.42)
-    
-    love.graphics.printf("Press ESC to return to the start screen", BX, BY + 335, boardW, "center")
+
+    love.graphics.printf("Press ESC to return to the start screen", BX, BY + 332, boardW, "center")
   end
 end
 
@@ -315,4 +368,12 @@ function love.keypressed(key)
     return
   end
   nextDirection = {x = dx, y = dy}
+end
+
+function love.mousepressed(x, y, button)
+  if state == "start" and button == 1 then
+    if x >= SPEED_X and x <= SPEED_X + SPEED_W and y >= SPEED_Y and y <= SPEED_Y + SPEED_H then
+      changeSpeed(1)
+    end
+  end
 end
