@@ -1,8 +1,19 @@
 # Snakes
 
-[![Snakes](https://cupid.hackclub.com/api/games/27xqs1kxv6/thumbnail.png?v=7fd159251093)](https://cupid.hackclub.com/play/27xqs1kxv6)
+<img width="1497" height="1134" alt="snake game" src="https://github.com/user-attachments/assets/d0d98853-3104-4299-9d0f-c1c70edf58f1" />
 
-I'm making a basic Snake Game
+
+Snake Game
+
+A simple Snake game I made using the Lua editor!
+
+I made the pixel assets myself and used them in the game. You control the snake using the arrow keys, collect food, and try to grow without running into yourself and the walls.
+
+## Control - Arrow Keys
+
+You can also change the snake's speed in the settings, so you can play at whatever pace you prefer.
+
+A small game, but fun to make and play!
 
 **[Play it on Cupid](https://cupid.hackclub.com/play/27xqs1kxv6)**
 
